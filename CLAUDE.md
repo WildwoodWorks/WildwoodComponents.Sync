@@ -1096,3 +1096,44 @@ the step never blocks sign-in. The web hooks are `data-ww-passkey-onboarding="of
 - No counts moved: no component or `use*` export was added.
 
 **Swift compile gate.** Authored on Windows, read-for-compile only; macOS CI is the first compile.
+
+
+### Passkey sign-in on the login view (2026-11-29)
+
+Users could add a passkey in JS and Swift (and, since the step above, were invited to) but only
+Blazor's login view could sign in with one. This run ported Blazor's "Sign in with Passkey" to
+React, React Native and Swift. Run record: `Plan/20261129-1951-passkey-sign-in-port/`.
+
+| Stack | Shape |
+|---|---|
+| **Blazor** (reference) | "Sign in with Passkey" + `HandlePasskeyLogin` (`webauthn.js` `authenticate`); gated by `_passkeyEnabled && _webAuthnSupported` |
+| **react-shared** | `useAuthenticationLogic` options `showPasskeySignIn` (default true) and `authenticatePasskeyCredential`; returns `passkeySignInAvailable` and `handlePasskeySignIn`. Pure `shouldShowPasskeySignIn`, `isPasskeyCancellation`, `isPasskeyProvider`; type `PasskeyCredentialAuthenticator` |
+| **React** | Props `showPasskeySignIn`, `authenticatePasskeyCredential`; built-in ceremony `getPasskeyAssertion` (`navigator.credentials.get`) when WebAuthn exists; hook `data-ww-passkey-signin` |
+| **React Native** | Same props; the ceremony is host-injected only (no built-in WebAuthn); testID `passkey-sign-in`, published as `WW_IDS.passkeySignIn` |
+| **Swift** | `showPasskeySignIn:` and `authenticatePasskeyCredential:` (`PasskeyCredentialAuthenticator`, host-injected) on `AuthenticationComponent` and `WildwoodAuthModel`; `handlePasskeySignIn()`; identifier `passkey-sign-in` |
+| **Razor / WebForms** | N/A: no passkeys at all (the recorded server-rendered limit) |
+
+**One rule, identical in the three ported stacks**: the button shows when the host has not turned
+it off, the device can run the assertion ceremony (WebAuthn or an injected one on React; an
+injected one on React Native and Swift), and `isPasskeyEnabled` reports passkeys enabled for the
+app (`appId`, falling back to the client's). Any failure of that check hides the button. Signing
+in gets options, runs the ceremony, verifies, then takes the password sign-in's path: two-factor,
+forced reset, disclaimers, required two-factor enrollment. A passkey sign-in is never a new
+signup, so it never gets the post-sign-up passkey step. A cancelled prompt (`NotAllowedError` /
+`AbortError` on the web and React Native, `CancellationError` on Swift) shows no error. A provider
+named `Passkey` in the server's provider list never renders as a social sign-in button.
+
+**Decisions, idioms not gaps**
+
+- **The ported gate is `isPasskeyEnabled`, deliberately not Blazor's.** Blazor sets
+  `_passkeyEnabled` from "the provider list has a `Passkey` entry" and only when the app's
+  `DefaultProvider` is non-null (`ApplyDefaultProviderSettings`), so an app with passkeys enabled
+  and no default provider shows no button. That is a Blazor defect (already noted on .NET #38) and
+  was not copied. Fixing Blazor changes what E2E suites see, so it is a separate change.
+- The assertion ceremony is injected on React Native and Swift, the same idiom as passkey creation
+  and the payment handler: a native assertion needs host entitlements. Without one there is no
+  button.
+- No counts moved: no component or `use*` export was added (React Native's new `WW_IDS` entry is
+  under `./testing`, which the count rules do not read).
+
+**Swift compile gate.** Authored on Windows, read-for-compile only; macOS CI is the first compile.
