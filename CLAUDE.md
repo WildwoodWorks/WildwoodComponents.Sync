@@ -181,7 +181,7 @@ All three stacks implement these components:
 - **Pricing/Tiers**: PricingDisplayComponent, AppTierComponent
 - **Registration & Subscription**: RegistrationAndSubscriptionComponent (September 2026 — one entry point over three views, `pricing` / `signup` / `manage`, in every stack: React and RN ship `RegistrationAndSubscriptionComponent` + `RegistrationSubscription{Pricing,Signup,Manage}` with the flows, labels and machines shared through `@wildwood/react-shared`; Blazor ships the component, the three views and `Components/RegistrationSubscription/Parts/`, with drivers over the `WildwoodComponents.Shared` machines; Razor ships `<vc:registration-and-subscription view="…">` plus three ViewComponents, with the machines ported to `wwwroot/js/regsub-machines.js` and a library-shipped same-origin proxy at `api/wildwood-regsub`; Swift ships `RegistrationAndSubscriptionComponent` + `RegistrationSubscription{Pricing,Signup,Manage}View` with `@MainActor @Observable` flow models over the value-type machines.) **Campaign Attribution is NOT counted here**: it is a service plus a hook/drop-in (`AttributionService` + `useAttribution`, Blazor/Razor engines, `WildwoodCore.AttributionService`), recorded in the docs but not a UI component — the same rule the Seeder falls under. `SignupWithSubscriptionComponent`, `AppTierComponent` and `PricingDisplayComponent` are **deprecated in every stack** as of this sync (`@deprecated` JSDoc, `[Obsolete]`, `@available(*, deprecated)`), pointing at the new views; they still ship, still work and still count.
 - **Feature gating**: FeatureGate (July 2026 — cached fail-open entitlement gate over `user-features`; React/RN components + `useFeatures`, Blazor `FeatureGateComponent` + `IFeatureEntitlementService`, Swift `FeatureGate` view + `FeatureStore`; Razor idiomatically uses server-side `HasFeatureAsync` in `@if` blocks instead of a ViewComponent)
-- **Security**: TwoFactorSettingsComponent, PasskeyManagementComponent (November 2026 — the signed-in user's passkeys: list, add, rename, remove over `api/webauthn`. Blazor `PasskeyManagementComponent` + `IPasskeyManagementService`; React/RN `PasskeyManagementComponent` over the shared `usePasskeyManagement`; Swift `PasskeyManagementView` over `WildwoodPasskeyManagementModel`. The **creation ceremony is injected** on RN and Swift (`createCredential`), as the payment handler is, so neither takes a passkey SDK dependency; React ships its own `navigator.credentials.create` helper. **Razor and WebForms have no passkeys at all** — the recorded server-rendered limit — so this is a Blazor/React/RN/Swift component, the way FeatureGate has no Razor ViewComponent.)
+- **Security**: TwoFactorSettingsComponent, PasskeyManagementComponent (November 2026 — the signed-in user's passkeys: list, add, rename, remove over `api/webauthn`. Blazor `PasskeyManagementComponent` + `IPasskeyManagementService`; React/RN `PasskeyManagementComponent` over the shared `usePasskeyManagement`; Swift `PasskeyManagementView` over `WildwoodPasskeyManagementModel`. The **creation ceremony is injected** on RN and Swift (`createCredential`), as the payment handler is, so neither takes a passkey SDK dependency; React ships its own `navigator.credentials.create` helper. **Razor and WebForms have no passkey management** (they gained passkey SIGN-IN in November 2026; see "Passkey sign-in on the server-rendered stacks") — the recorded server-rendered limit — so this is a Blazor/React/RN/Swift component, the way FeatureGate has no Razor ViewComponent.)
 - **Messaging**: SecureMessagingComponent
 - **Notifications**: NotificationComponent, NotificationToastComponent
 - **Usage**: UsageDashboardComponent, OverageSummaryComponent
@@ -370,7 +370,7 @@ Full audit: `Plan/20260907-0836-cross-stack-parity-sync/plan.md`.
   pricing view runs fetches tiers and add-ons together, so `getPublicAddOns` now has real callers
   in every stack: `usePublicCatalog` (JS react-shared), `AppTierComponentService.Checkout`
   (Blazor) and `WildwoodAppTierService.Checkout` (Razor), and `PublicCatalogStore` (Swift).
-- Razor `WildwoodAuthService` lacks passkeys, `validateLicenseToken`, `sendTwoFactorCode`
+- Razor `WildwoodAuthService` lacks passkey management (sign-in was added in November 2026), `validateLicenseToken`, `sendTwoFactorCode`
   and `verifyTwoFactorRecoveryCode`; Razor `WildwoodPaymentService` lacks
   `RequestRefundAsync` and `ValidateAppStoreReceiptAsync`. Server-rendered platform limits.
 - Blazor calls `userregistration/register|validate` inline from components rather than
@@ -1073,7 +1073,7 @@ now" / "Continue" before `OnAuthenticationSuccess`. This run ported it. Run reco
 | **React** | `offerPasskeySetupOnSignup` (default true) + `createPasskeyCredential`; view `passkeySetup`; logic in react-shared `useAuthenticationLogic` (`offerPasskeySetupOnSignup`, `canCreatePasskey`, `finishPasskeySetup`, `handlePasskeySetupChanged`, `passkeyAdded`) and the pure `shouldOfferPasskeySetup`; offered when the browser supports WebAuthn or a ceremony is supplied |
 | **Swift** | `offerPasskeySetupOnSignup:` + `createPasskeyCredential:` on `AuthenticationComponent`; `AuthView.passkeySetup`; `PasskeySignupStep.shouldOffer`; offered only when the host injects a ceremony |
 | **React Native** | **N/A** — its `AuthenticationComponent` has no registration form (sign-up goes through `TokenRegistrationComponent`), so there is no in-component sign-up for the step to follow |
-| **Razor / WebForms** | N/A — no passkeys at all (the recorded server-rendered limit) |
+| **Razor / WebForms** | N/A — the step embeds passkey management, which neither stack has (they have passkey sign-in only) |
 
 **One rule, identical everywhere**: offered only when (1) the completing sign-in came from the
 component's own registration, (2) the host has not opted out, (3) this device can create a passkey,
@@ -1111,7 +1111,7 @@ React, React Native and Swift. Run record: `Plan/20261129-1951-passkey-sign-in-p
 | **React** | Props `showPasskeySignIn`, `authenticatePasskeyCredential`; built-in ceremony `getPasskeyAssertion` (`navigator.credentials.get`) when WebAuthn exists; hook `data-ww-passkey-signin` |
 | **React Native** | Same props; the ceremony is host-injected only (no built-in WebAuthn); testID `passkey-sign-in`, published as `WW_IDS.passkeySignIn` |
 | **Swift** | `showPasskeySignIn:` and `authenticatePasskeyCredential:` (`PasskeyCredentialAuthenticator`, host-injected) on `AuthenticationComponent` and `WildwoodAuthModel`; `handlePasskeySignIn()`; identifier `passkey-sign-in` |
-| **Razor / WebForms** | N/A: no passkeys at all (the recorded server-rendered limit) |
+| **Razor / WebForms** | Added in the follow-up below (sign-in only; still no passkey management) |
 
 **One rule, identical in the three ported stacks**: the button shows when the host has not turned
 it off, the device can run the assertion ceremony (WebAuthn or an injected one on React; an
@@ -1128,8 +1128,8 @@ named `Passkey` in the server's provider list never renders as a social sign-in 
 - **The ported gate is `isPasskeyEnabled`, deliberately not Blazor's.** Blazor sets
   `_passkeyEnabled` from "the provider list has a `Passkey` entry" and only when the app's
   `DefaultProvider` is non-null (`ApplyDefaultProviderSettings`), so an app with passkeys enabled
-  and no default provider shows no button. That is a Blazor defect (already noted on .NET #38) and
-  was not copied. Fixing Blazor changes what E2E suites see, so it is a separate change.
+  and no default provider shows no button. That was a Blazor defect (noted on .NET #38) and was not
+  copied; the follow-up below fixed Blazor too.
 - The assertion ceremony is injected on React Native and Swift, the same idiom as passkey creation
   and the payment handler: a native assertion needs host entitlements. Without one there is no
   button.
@@ -1137,3 +1137,29 @@ named `Passkey` in the server's provider list never renders as a social sign-in 
   under `./testing`, which the count rules do not read).
 
 **Swift compile gate.** Authored on Windows, read-for-compile only; macOS CI is the first compile.
+
+### Passkey sign-in on the server-rendered stacks (2026-11-29)
+
+The follow-up to the section above: Blazor's gate fixed, and passkey sign-in added to Razor and
+WebForms, which had no passkey support at all.
+
+| Stack | Change |
+|---|---|
+| **Blazor** | The button follows `IPasskeyManagementService.IsEnabledAsync` (the DefaultProvider gate is gone; without the service registered, the provider list decides). New `ShowPasskeySignIn` parameter and `data-ww-passkey-signin` hook. A passkey sign-in now runs the password sign-in's checks (two-factor, forced reset, disclaimers) through one shared router; it used to skip them. A dismissed prompt shows no error |
+| **Shared** | `Utilities/PasskeySignIn`: the show rule, the Passkey provider test, and `BuildVerifyRequest`, which turns the browser's assertion into the `api/webauthn/authenticate` body (null for a malformed one) |
+| **Razor** | `IWildwoodAuthService` gains `IsPasskeyEnabledAsync`, `GetPasskeyAuthenticationOptionsAsync` (raw JSON) and `VerifyPasskeyAuthenticationAsync(credential, sessionId)`, all default-implemented. `show-passkey-sign-in` on `<vc:authentication>`. Two **host-owned** proxy routes, `/passkey-options` and `/passkey-verify`, documented in the README |
+| **WebForms** | `IWildwoodPasskeySignInService`, implemented by the shipped `WildwoodAuthService`; `ShowPasskeySignIn` on the control; both routes on the **shipped** `WildwoodAuthProxy.ashx` |
+| **Both** | The button renders hidden; `authentication.js` (Razor's, which WebForms packs) shows it only when the browser supports WebAuthn |
+
+**Decisions, idioms not gaps**
+
+- **The browser echoes the options' `sessionId` back to `/passkey-verify`.** The Razor and WebForms
+  services are request-scoped, so neither can hold Blazor's in-memory challenge-session cache
+  between the two calls. Echoing is safe: the API verifies the assertion only against the
+  challenge that session issued, so a substituted id just fails.
+- **WebForms uses a separate interface** because .NET Framework has no default interface methods;
+  new members on `IWildwoodAuthService` would break a host's own implementation. A host whose auth
+  service does not implement `IWildwoodPasskeySignInService` gets no button. Razor, on net10.0,
+  default-implements the members instead.
+- **Razor and WebForms still have no passkey management** (add, rename, remove). Only sign-in was
+  added.
