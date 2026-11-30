@@ -1058,3 +1058,41 @@ read-for-compile only; macOS CI `build-test` is the first real compile.
 files under `Components/`. The hook numbers had already drifted by one each before this run
 (`useTwoFactorEnrollmentRequired`, JS #39); the component numbers moved by exactly one each,
 `PasskeyManagementComponent` / `PasskeyManagementView`.
+
+
+### Passkey setup after sign-up (2026-11-29)
+
+.NET #37 added an optional "add a passkey" step to Blazor's `AuthenticationComponent`: a user who
+just registered through the component sees an embedded `PasskeyManagementComponent` with "Skip for
+now" / "Continue" before `OnAuthenticationSuccess`. This run ported it. Run record:
+`Plan/20261129-0713-passkey-signup-step-port/`.
+
+| Stack | Shape |
+|---|---|
+| **Blazor** (reference) | `OfferPasskeySetupOnSignup` (default true); `PasskeySignupStep.ShouldOffer`; offered when WebAuthn is supported |
+| **React** | `offerPasskeySetupOnSignup` (default true) + `createPasskeyCredential`; view `passkeySetup`; logic in react-shared `useAuthenticationLogic` (`offerPasskeySetupOnSignup`, `canCreatePasskey`, `finishPasskeySetup`, `handlePasskeySetupChanged`, `passkeyAdded`) and the pure `shouldOfferPasskeySetup`; offered when the browser supports WebAuthn or a ceremony is supplied |
+| **Swift** | `offerPasskeySetupOnSignup:` + `createPasskeyCredential:` on `AuthenticationComponent`; `AuthView.passkeySetup`; `PasskeySignupStep.shouldOffer`; offered only when the host injects a ceremony |
+| **React Native** | **N/A** — its `AuthenticationComponent` has no registration form (sign-up goes through `TokenRegistrationComponent`), so there is no in-component sign-up for the step to follow |
+| **Razor / WebForms** | N/A — no passkeys at all (the recorded server-rendered limit) |
+
+**One rule, identical everywhere**: offered only when (1) the completing sign-in came from the
+component's own registration, (2) the host has not opted out, (3) this device can create a passkey,
+and (4) the server reports passkeys enabled for the app. The new-signup mark is one-shot, carries the
+new user's id (a sign-in by a different user is not the signup), is cleared when the host's
+`onTwoFactorEnrollmentRequired` takes over, and is consumed only once sign-in is unrestricted, so
+**required two-factor enrollment always comes first**. Any failure while deciding reports success:
+the step never blocks sign-in. The web hooks are `data-ww-passkey-onboarding="offer"` and
+`data-ww-passkey-onboarding-action="skip|continue"` (Blazor and React); Swift uses the identifiers
+`passkey-onboarding`, `passkey-onboarding-skip`, `passkey-onboarding-continue`.
+
+**Decisions — idioms, not gaps**
+
+- "Can create a passkey" is the per-stack analog of Blazor's `webAuthnSupported`: WebAuthn or an
+  injected ceremony on React, an injected ceremony only on Swift (the native-ceremony idiom). A Swift
+  host that injects none never sees the step.
+- The JS hook's offer falls back to `client.config.appId` when no `appId` prop is given, as the
+  embedded `usePasskeyManagement` already does; Swift's model already did.
+- `AuthView` gained a case in JS and Swift — source-breaking only for an exhaustive host switch.
+- No counts moved: no component or `use*` export was added.
+
+**Swift compile gate.** Authored on Windows, read-for-compile only; macOS CI is the first compile.
