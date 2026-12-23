@@ -26,8 +26,8 @@ Self-contained .NET solution with its own internal shared library:
 
 ```
 WildwoodComponents.Shared          ← .NET shared library: models, DTOs, utilities, machines
-  ├─► WildwoodComponents.Blazor    ← Blazor interactive components (54 .razor files)
-  ├─► WildwoodComponents.Razor     ← Razor ViewComponents for MVC (34 components)
+  ├─► WildwoodComponents.Blazor    ← Blazor interactive components (56 .razor files)
+  ├─► WildwoodComponents.Razor     ← Razor ViewComponents for MVC (36 components)
   ├─► WildwoodComponents.WebForms  ← classic WebForms user controls, .NET Framework 4.8
   └─► WildwoodComponents.Testing   ← opt-in Playwright helpers over the data-ww-* DOM contract
         └─► WildwoodComponents.Testing.Smoke   ← console runner; in the solution, not a test project
@@ -44,11 +44,11 @@ is a console runner (`IsTestProject=false`, so `dotnet test` never picks it up) 
 shipped helpers against a loopback Kestrel fixture; it is in the solution and compiled by a CI step
 of its own, and run by hand. See the test-automation section at the end of this file.
 
-Count rules (verified 2026-09-20, re-measured 2026-09-22 and 2026-11-27, so the numbers are reproducible):
+Count rules (verified 2026-09-20, last re-measured 2026-12-23, so the numbers are reproducible):
 **Blazor** = `.razor`
-files under `WildwoodComponents.Blazor/Components/` (57) minus the three `*Demo.razor`
-host samples = **54** (53 → 54 on 2026-11-27: `Security/PasskeyManagementComponent.razor`, from .NET #33). **Razor** = `*ViewComponent.cs` files under
-`WildwoodComponents.Razor/Components/` = **34**. **WebForms** = shipped `.ascx` controls = **2**.
+files under `WildwoodComponents.Blazor/Components/` (59) minus the three `*Demo.razor`
+host samples = **56** (54 → 56 in December 2026: `AccountDeletionComponent` and `PendingDeletionBanner`, from .NET #43). **Razor** = `*ViewComponent.cs` files under
+`WildwoodComponents.Razor/Components/` = **36**. **WebForms** = shipped `.ascx` controls = **2**.
 
 **Read the Blazor number the way you read the Swift one below: it is a FILE count, not a count
 of user-facing components.** It went 33 → 53 in the September 2026 regsub sync without twenty new
@@ -63,9 +63,9 @@ below (27 → 28).
 
 - **WildwoodComponents.Shared** is the .NET-internal shared library. It holds models (`AppTierModels`, `WildwoodAuthModels`, `PaymentProviderModels`, etc.), utilities (`FormatHelpers`, `TokenExpiryParser`, `SessionConstants`), and is consumed by both Blazor and Razor projects within the .NET solution. Since the September 2026 regsub sync it is also the .NET home of the **cross-stack business rules** ported from `@wildwood/core` + `@wildwood/react-shared`, so Blazor, Razor and WebForms share one copy: `CatalogHelpers` and `FormatHelpers.FormatMoney`/`TrialLabel`, `SignupParams`, `SignupRegistrationMode` (the five-row resolver), `AddOnRowRules`, `AttributionRules`, `SpeechAudioFormats`, `AppTierActionMapper`, `RegistrationSubscriptionLabels` (the 95-string label contract), and `RegistrationSubscription/` — the three pure reducers (`SignupMachine`, `PackCheckoutMachine`, `PlanChangeMachine`), `StepToken`, and (September 2026) `StepNames` — the one copy of the `data-ww-step` name table. There were three: Blazor's signup view, Razor's signup view and Blazor's plan-change driver each carried their own, and all three now delegate to it, as does `WildwoodComponents.Testing`, which is the reason it lives in Shared rather than in Blazor (the Testing package references Shared and nothing else of ours). A second copy of that table is a step name that can drift in one stack only. It also hosts the framework-neutral **Seeder** (`Seeder/`) — a server-side app-data provisioning harness (idempotent `ISeederTask`s, `SeederApiClient`, topo-sorting `SeederRunner`, auto-startup `SeederRunnerService`) that any .NET host can adopt. As of July 2026 the seeder authenticates X-API-Key-first (an app API key minted with the `tiers:manage` scope); CompanyAdmin login and pre-issued bearer tokens are deprecated fallbacks.
 - **WildwoodComponents.Blazor** has its own services layer, base component class (`BaseWildwoodComponent`), JS interop scripts, and payment script providers.
-- **WildwoodComponents.Razor** has its own services layer (server-side HTTP calls), ViewComponent classes, Razor views, cookie auth helpers, and middleware. It also **ships four same-origin proxy controllers** that hosts do not write: `WildwoodNotificationsProxyController` (`api/wildwood-notifications`), `WildwoodAttributionProxyController` (`api/wildwood-attribution`), `WildwoodRegistrationSubscriptionProxyController` (`api/wildwood-regsub`, September 2026) and `WildwoodSpeechProxyController` (`api/wildwood-stt`, September 2026). A host must therefore call `builder.Services.AddControllers()` and `app.MapControllers()` or the browser half of those components 404s. Proxy route templates must avoid any segment that is also a WildwoodAPI controller root (`disclaimers`, `payment`, `auth`, …) unless they really forward that API path: `scripts/parity-check.mjs` extracts quoted literals from every `.cs` file and would read the template as a .NET-only endpoint. That is why the disclaimer gate's routes are `disclaimer-gate/pending|accept` and not `disclaimers/…` (the real API path is `disclaimeracceptance/…`).
+- **WildwoodComponents.Razor** has its own services layer (server-side HTTP calls), ViewComponent classes, Razor views, cookie auth helpers, and middleware. It also **ships five same-origin proxy controllers** that hosts do not write: `WildwoodAccountProxyController` (`api/wildwood-account`, December 2026), `WildwoodNotificationsProxyController` (`api/wildwood-notifications`), `WildwoodAttributionProxyController` (`api/wildwood-attribution`), `WildwoodRegistrationSubscriptionProxyController` (`api/wildwood-regsub`, September 2026) and `WildwoodSpeechProxyController` (`api/wildwood-stt`, September 2026). A host must therefore call `builder.Services.AddControllers()` and `app.MapControllers()` or the browser half of those components 404s. Proxy route templates must avoid any segment that is also a WildwoodAPI controller root (`disclaimers`, `payment`, `auth`, …) unless they really forward that API path: `scripts/parity-check.mjs` extracts quoted literals from every `.cs` file and would read the template as a .NET-only endpoint. That is why the disclaimer gate's routes are `disclaimer-gate/pending|accept` and not `disclaimers/…` (the real API path is `disclaimeracceptance/…`).
 - **WildwoodComponents.WebForms** (August 2026) targets **.NET Framework 4.8** — WebForms was never carried forward past it, and 4.8 is the last universal release (installs back to Windows 7 SP1 / Server 2008 R2 SP1, in-place upgrade from 4.5–4.7.2; 4.6.2–4.7.2 leave support 2027-01-12 and 4.8.1 is Windows 11 / Server 2022+ only). It consumes `WildwoodComponents.Shared` through a new `netstandard2.0` leg (the Seeder is excluded from it). Delivery is a compiled DLL plus **NuGet content**: `.ascx` user controls and `.ashx` proxy handlers whose `Inherits=`/`Class=` name compiled base classes, so consumers build nothing. See the `### WebForms rules (net48)` section in the .Net repo's CLAUDE.md before touching it — all six rules there are load-bearing: (1) `.ascx` markup carries `Inherits=` and never a `CodeFile`; (2) never render a nested `<form>`; (3) never fork the Razor `wwwroot` assets (the csproj packs them from one source of truth); (4) bearer tokens go on the request, never on the process-wide shared client; (5) **write endpoint paths as interpolated strings** — `scripts/parity-check.mjs` extracts them, and a concatenated id produces a false one-sided entry; (6) `netstandard2.0` has no `[NotNullWhen]` on `string.IsNullOrEmpty`, so use pattern form. **Phase A only** so far: Authentication and TwoFactorSettings.
-- **Test Suite**: `WildwoodComponentsTestSuiteBlazor` — Blazor web app with **26** pages (24 component test pages, plus Home and Login; count rule, verified 2026-09-20: unique `@page` routes under the test-suite project).
+- **Test Suite**: `WildwoodComponentsTestSuiteBlazor` — Blazor web app with **27** pages (25 component test pages, plus Home and Login; count rule, verified 2026-12-23: unique `@page` routes under the test-suite project).
 
 ### JS Architecture (WildwoodComponents.JS)
 
@@ -74,8 +74,8 @@ Self-contained pnpm monorepo with its own internal shared library:
 ```
 @wildwood/core                   ← JS shared library: services, types, utilities (framework-agnostic TS)
   ├─► @wildwood/react-shared     ← Shared React hooks + flows/machines (business logic, no UI)
-  │     ├─► @wildwood/react      ← React components + hooks (50 components, 32 hooks)
-  │     └─► @wildwood/react-native ← React Native components (52 components, 34 hooks)
+  │     ├─► @wildwood/react      ← React components + hooks (54 components, 33 hooks)
+  │     └─► @wildwood/react-native ← React Native components (59 components, 35 hooks)
   └─► @wildwood/node             ← Node.js/Express middleware + admin client
 ```
 
@@ -84,7 +84,7 @@ Both UI packages also publish a `./testing` subpath beside `.` — `@wildwood/re
 (identifier constants and waiters over an injected driver, no runner dependency at all). Neither
 subpath's exports are counted by the rules below, which read only `./components/` and `./hooks/`.
 
-Count rules (verified 2026-09-20, re-measured 2026-09-22): components = distinct **value** exports re-exported from
+Count rules (verified 2026-09-20, last re-measured 2026-12-23): components = distinct **value** exports re-exported from
 `./components/` in each package's `src/index.ts`; hooks = distinct `use*` value exports from
 `./hooks/`. Type-only exports (`export type { … }` and inline `type X` specifiers) are not
 counted. Two consequences worth stating, because both numbers moved a lot in the September 2026
@@ -105,11 +105,11 @@ regsub sync:
   tracks genuinely shared logic.
 
 - **@wildwood/core** is the JS-internal shared library. Pure TypeScript, zero UI dependencies. Contains `AuthService`, `AIService`, `MessagingService`, `PaymentService`, `TwoFactorService`, `CaptchaService`, `AppTierService`, `DisclaimerService`, `NotificationService`, `ThemeService`, `WildwoodEventEmitter`, `WildwoodClient`, and all shared types. Consumed by all other JS packages.
-- **@wildwood/react-shared** holds **34** hooks (re-measured 2026-11-27: +`useTwoFactorEnrollmentRequired` from JS #39, +`usePasskeyManagement`) with pure business logic (no UI) shared between React web and React Native (count rule, verified 2026-09-20: distinct `use*` value exports from `./hooks/` in `packages/wildwood-react-shared/src/index.ts` — two of them, `useAuthenticationLogic` and `useTwoFactorLogic`, are consumed by the UI packages rather than re-exported from them). **What the rule EXCLUDES**: the September 2026 sync added the registration/subscription flow hooks under `./registrationSubscription/`, not `./hooks/` — `useSignupFlow`, `usePlanChangeFlow`, `usePackCheckoutFlow` — so the package's total `use*` value exports are **37** while the stated `./hooks/` rule reports 34. Alongside them the same directory holds the DOM-free regsub pieces both UI packages share: `labels.ts` (the 95-string default label set + `resolveLabels`), `types.ts`, `stepTokens.ts`, the three machines (`signupMachine`, `packCheckoutMachine`, `planChangeMachine`) and `paymentActions.ts` — the `PaymentActionAdapter` seam the flows are injected with, so react-shared stays DOM-free and Stripe-free while React supplies a Stripe.js-backed adapter and native hosts supply their own (or none).
+- **@wildwood/react-shared** holds **35** hooks (re-measured 2026-12-23: +`useAccountDeletion` from JS #45) with pure business logic (no UI) shared between React web and React Native (count rule, verified 2026-09-20: distinct `use*` value exports from `./hooks/` in `packages/wildwood-react-shared/src/index.ts` — two of them, `useAuthenticationLogic` and `useTwoFactorLogic`, are consumed by the UI packages rather than re-exported from them). **What the rule EXCLUDES**: the September 2026 sync added the registration/subscription flow hooks under `./registrationSubscription/`, not `./hooks/` — `useSignupFlow`, `usePlanChangeFlow`, `usePackCheckoutFlow`, `useSignupFunnel` — so the package's total `use*` value exports are **39** while the stated `./hooks/` rule reports 35 (earlier totals left out `useSignupFunnel`). Alongside them the same directory holds the DOM-free regsub pieces both UI packages share: `labels.ts` (the 95-string default label set + `resolveLabels`), `types.ts`, `stepTokens.ts`, the three machines (`signupMachine`, `packCheckoutMachine`, `planChangeMachine`) and `paymentActions.ts` — the `PaymentActionAdapter` seam the flows are injected with, so react-shared stays DOM-free and Stripe-free while React supplies a Stripe.js-backed adapter and native hosts supply their own (or none).
 - **@wildwood/react** wraps core services with React components and re-exports shared hooks.
 - **@wildwood/react-native** provides native mobile components using the same shared hooks.
 - **@wildwood/node** provides Express middleware (`authMiddleware`, `rateLimitMiddleware`, `proxyMiddleware`), `adminClient` for server-to-server operations, and the **Seeder** (`seeder/` — `SeederRunner`/`runSeeder`, the server-side app-data seeding harness ported from .NET `WildwoodComponents.Shared/Seeder`). The Seeder is server-only (CompanyAdmin login + startup seeding) and so has no `@wildwood/core`, react, react-native, or Swift counterpart — the same reason `@wildwood/node` itself has no Swift equivalent.
-- **Test Suite**: `WildwoodComponentsTestSuite.React` — Vite + React app with **21** test pages (count rule, verified 2026-09-20: `path=` routes in `WildwoodComponentsTestSuite.React/src/App.tsx`).
+- **Test Suite**: `WildwoodComponentsTestSuite.React` — Vite + React app with **22** test pages (count rule, verified 2026-12-23: `path=` routes in `WildwoodComponentsTestSuite.React/src/App.tsx`).
 
 ### Swift Architecture (WildwoodComponents.Swift)
 
@@ -117,7 +117,7 @@ Self-contained SPM package (three products) with its own internal shared library
 
 ```
 WildwoodCore                     ← Swift shared library: services, models, session/token mgmt (zero UI imports)
-  └─► WildwoodSwiftUI            ← SwiftUI components (47 .swift files) + @Observable view models
+  └─► WildwoodSwiftUI            ← SwiftUI components (50 .swift files) + @Observable view models
         ├─ ViewModels/           ← ≈ @wildwood/react-shared (no `import SwiftUI`)
         └─ Components/           ← ≈ @wildwood/react-native (iOS-gated)
 WildwoodTestIDs                  ← the accessibility-identifier vocabulary alone (Foundation only)
@@ -125,8 +125,8 @@ WildwoodTestIDs                  ← the accessibility-identifier vocabulary alo
 ```
 
 **`WildwoodTestIDs` (September 2026) is a third target and a third library product**, holding
-`RegistrationSubscriptionTestID`, `DisclaimerTestID`, `ConsentTestID` and `ManageSection` — four
-files, Foundation only, no dependency on either library above. A host's UI-test target can read the
+`RegistrationSubscriptionTestID`, `DisclaimerTestID`, `ConsentTestID`, `AccountDeletionTestID` and
+`ManageSection` — five files, Foundation only, no dependency on either library above. A host's UI-test target can read the
 identifier vocabulary without linking the views it is driving. `WildwoodSwiftUI` re-exports it
 through a single `@_exported import`, so an app target keeps seeing those types without naming the
 product: `ManageSection` is ordinary public API there (the element type of
@@ -137,7 +137,7 @@ the risk is made loud rather than removed — the test target declares no depend
 them through that one line and nothing else. If the attribute ever stops re-exporting, macOS CI
 goes red before a host finds out.
 
-Count rule (verified 2026-09-20, re-measured 2026-09-22): `.swift` files under `Sources/WildwoodSwiftUI/Components/`,
+Count rule (verified 2026-09-20, last re-measured 2026-12-23): `.swift` files under `Sources/WildwoodSwiftUI/Components/`,
 **support types and internal sub-views included** — `CaptchaWebView`, `StoreKitPurchaseManager`,
 `StorePurchaseSettlement`, `TierCard`, `SubscriptionPanels`, `UsageMath`, and (since September
 2026) 12 of the 16 files in `Components/RegistrationSubscription/` — everything except
@@ -152,9 +152,9 @@ seventeen new components. The rule reads `Sources/WildwoodSwiftUI/Components/` o
 identifier files that moved into that target came from `Sources/WildwoodSwiftUI/ViewModels/`, which
 the rule never counted either.
 
-- **WildwoodCore** mirrors `@wildwood/core` method-for-method: `WildwoodClient` factory exposing `auth`, `session`, `ai`, `messaging`, `payment`, `appTier`, `twoFactor`, `captcha`, `disclaimer`, `feedback`, `notifications`, `consent`, `attribution`, `features`, `theme`, `events`, `http` — and, since September 2026, `catalog` (a `PublicCatalogStore` with the same 60 s cache / failures-never-cached / invalidate rule as `usePublicCatalog`) and a settable `paymentActionHandler` (the `WildwoodPaymentActionHandler` seam; see `Payment/PaymentActionHandler.swift`). `AIService` gained `transcribeAudio` (`POST api/stt/transcribe`). Swift 6 strict concurrency: `WildwoodHttpClient` is an actor; `SessionManager`/`NotificationService`/`ThemeService` are `@MainActor @Observable`. Tokens go to the Keychain, other `ww_` keys to UserDefaults (CompositeStorage).
+- **WildwoodCore** mirrors `@wildwood/core` method-for-method: `WildwoodClient` factory exposing `auth`, `session`, `ai`, `messaging`, `payment`, `appTier`, `twoFactor`, `captcha`, `disclaimer`, `account`, `feedback`, `notifications`, `consent`, `attribution`, `features`, `theme`, `events`, `http` — and, since September 2026, `catalog` (a `PublicCatalogStore` with the same 60 s cache / failures-never-cached / invalidate rule as `usePublicCatalog`) and a settable `paymentActionHandler` (the `WildwoodPaymentActionHandler` seam; see `Payment/PaymentActionHandler.swift`). `AIService` gained `transcribeAudio` (`POST api/stt/transcribe`). Swift 6 strict concurrency: `WildwoodHttpClient` is an actor; `SessionManager`/`NotificationService`/`ThemeService` are `@MainActor @Observable`. Tokens go to the Keychain, other `ww_` keys to UserDefaults (CompositeStorage).
 - **Payments are processor-agnostic**: provider selection is backend-driven via `PlatformFilteredProvidersDto`; the App Store path runs StoreKit 2 and validates JWS against `api/payment/validate-apple-receipt`, others use generic `initiatePayment`/`confirmPayment` with web checkout — all payment/subscription state remains in Wildwood.
-- **Test Suite**: `WildwoodComponentsTestSuite.iOS` — XcodeGen-defined SwiftUI app with **21** test screens (count rule, verified 2026-09-20: `case`s of the `TestScreen` enum in `TestSuite/HomeScreen.swift`; `project.yml` checked in, `.xcodeproj` generated on a Mac).
+- **Test Suite**: `WildwoodComponentsTestSuite.iOS` — XcodeGen-defined SwiftUI app with **22** test screens (count rule, verified 2026-12-23: `case`s of the `TestScreen` enum in `TestSuite/HomeScreen.swift`; `project.yml` checked in, `.xcodeproj` generated on a Mac).
 - iOS 26 minimum deployment; iOS 27 features behind `@available(iOS 27, *)`. Builds/tests require macOS (Xcode 27 beta); code can be authored on Windows.
 
 ### Shared Library Equivalence
@@ -171,7 +171,7 @@ Each project has its own shared library serving the same purpose within its tech
 | (no equivalent) | `@wildwood/node` | (no equivalent) | Server-side SDK |
 | `WildwoodComponents.Testing` | `@wildwood/react/testing`, `@wildwood/react-native/testing` | `WildwoodTestIDs` | The test-automation contract: identifier vocabulary, and drivers where the stack can carry them |
 
-## Component Inventory (29 components at parity)
+## Component Inventory (30 components at parity)
 
 All three stacks implement these components:
 - **AI**: AIChatComponent, AIProxyComponent (all three stacks ship one, but the shapes differ: React/RN and Blazor/Razor each give it its own file and UI, while Swift's is a thin `View` wrapper over `AIChatComponent(useProxy: true)` declared inside `Components/AI/AIChatComponent.swift`. The `api/ai/proxy` call itself lives in `WildwoodCore`'s `AIService`, so the wrapper is a packaging choice, not a missing component), AIFlowComponent (July 2026 — app-facing "AI Flows with LangChain": SSE-streamed runs of published LangGraph flows with human-in-the-loop interrupts and run history; a NEW feature, unrelated to the obsolete AIFlow deleted May 2026)
@@ -182,6 +182,7 @@ All three stacks implement these components:
 - **Registration & Subscription**: RegistrationAndSubscriptionComponent (September 2026 — one entry point over three views, `pricing` / `signup` / `manage`, in every stack: React and RN ship `RegistrationAndSubscriptionComponent` + `RegistrationSubscription{Pricing,Signup,Manage}` with the flows, labels and machines shared through `@wildwood/react-shared`; Blazor ships the component, the three views and `Components/RegistrationSubscription/Parts/`, with drivers over the `WildwoodComponents.Shared` machines; Razor ships `<vc:registration-and-subscription view="…">` plus three ViewComponents, with the machines ported to `wwwroot/js/regsub-machines.js` and a library-shipped same-origin proxy at `api/wildwood-regsub`; Swift ships `RegistrationAndSubscriptionComponent` + `RegistrationSubscription{Pricing,Signup,Manage}View` with `@MainActor @Observable` flow models over the value-type machines.) **Campaign Attribution is NOT counted here**: it is a service plus a hook/drop-in (`AttributionService` + `useAttribution`, Blazor/Razor engines, `WildwoodCore.AttributionService`), recorded in the docs but not a UI component — the same rule the Seeder falls under. `SignupWithSubscriptionComponent`, `AppTierComponent` and `PricingDisplayComponent` are **deprecated in every stack** as of this sync (`@deprecated` JSDoc, `[Obsolete]`, `@available(*, deprecated)`), pointing at the new views; they still ship, still work and still count.
 - **Feature gating**: FeatureGate (July 2026 — cached fail-open entitlement gate over `user-features`; React/RN components + `useFeatures`, Blazor `FeatureGateComponent` + `IFeatureEntitlementService`, Swift `FeatureGate` view + `FeatureStore`; Razor idiomatically uses server-side `HasFeatureAsync` in `@if` blocks instead of a ViewComponent)
 - **Security**: TwoFactorSettingsComponent, PasskeyManagementComponent (November 2026 — the signed-in user's passkeys: list, add, rename, remove over `api/webauthn`. Blazor `PasskeyManagementComponent` + `IPasskeyManagementService`; React/RN `PasskeyManagementComponent` over the shared `usePasskeyManagement`; Swift `PasskeyManagementView` over `WildwoodPasskeyManagementModel`. The **creation ceremony is injected** on RN and Swift (`createCredential`), as the payment handler is, so neither takes a passkey SDK dependency; React ships its own `navigator.credentials.create` helper. **Razor and WebForms have no passkey management** (they gained passkey SIGN-IN in November 2026; see "Passkey sign-in on the server-rendered stacks") — the recorded server-rendered limit — so this is a Blazor/React/RN/Swift component, the way FeatureGate has no Razor ViewComponent.)
+- **Account**: AccountDeletionComponent, with PendingDeletionBanner (December 2026: "delete my account" and "download my data" over `api/account/deletion` and `api/account/export`, plus the banner that lets a signed-in user keep an account scheduled for deletion. Blazor `IAccountDeletionService`; Razor ViewComponents over the shipped `WildwoodAccountProxyController` (`api/wildwood-account`); React/RN over the shared `useAccountDeletion`; Swift over `WildwoodAccountDeletionModel`. Counted as one component. Not in WebForms.)
 - **Messaging**: SecureMessagingComponent
 - **Notifications**: NotificationComponent, NotificationToastComponent
 - **Usage**: UsageDashboardComponent, OverageSummaryComponent
@@ -1163,3 +1164,75 @@ WebForms, which had no passkey support at all.
   default-implements the members instead.
 - **Razor and WebForms still have no passkey management** (add, rename, remove). Only sign-in was
   added.
+
+### December 2026 parity sync (2026-12-23)
+
+Everything that merged after 2026-11-29 was carried to the other stacks: .NET #36 (chat tables), #43
+(account deletion), #44 (sign-in during initialization), #45 (passkey prompts) and JS #45 (account
+deletion). Run record: `Plan/20261223-0711-framework-sync-dec/`.
+
+| Stack | Changes |
+|---|---|
+| **JS core** | `parseChatMarkdown` and `chatMarkdownToHtml` (.NET `ChatMarkdownFormatter`'s table rules). Passkey challenge sessions are remembered for 12 minutes (was 5). |
+| **JS react-shared + React + RN** | A 429 shows the "once every 10 minutes" text only on the export call. The typed `DELETE` is trimmed. Deletion hooks renamed to the contract below. `passkeySignInUnfinished` and `PASSKEY_SIGN_IN_UNFINISHED_NOTE`, shown on both login views. Tables in assistant messages: HTML on React, a sideways-scrolling grid on React Native. |
+| **.NET Blazor** | A `Processing` result no longer raises `OnDeletionScheduled`. No "Keep my account" button right after scheduling. `AuthenticationResponse.PendingDeletion` and `IWildwoodSessionManager.ClearPendingDeletionAsync` (default interface member). |
+| **.NET Razor** | `<vc:pending-deletion-banner>`. The same deletion states. The passkey note and chat tables, both in `wwwroot/js`. |
+| **.NET WebForms** | The passkey note, through the packed `authentication.js`. |
+| **Swift** | `client.account`, `pendingDeletion` on the sign-in response, `session.clearPendingDeletion()`, `AccountDeletionComponent`, `PendingDeletionBanner`, `WildwoodAccountDeletionModel`, `AccountDeletionTestID`. `ChatMarkdown` and chat tables. The passkey note and the 12-minute challenge. |
+| **Sync** | `account` added to `KNOWN_ROOTS`; the ASP.NET page paths under the same root are documented benign (case 6). Counts re-measured; inventory 29 to 30. |
+
+**Account deletion hook contract**
+
+The state is one of `ready`, `pending` (a scheduled deletion that can still be cancelled), `scheduled`
+(just requested and signed out, no cancel button), `erased` or `disabled`. The web carries it as
+`data-ww-account-deletion-state="<state>"`; React Native and Swift use the identifier
+`account-deletion-state:<state>`. The other names are the same words with and without `data-ww-`:
+`account-deletion-{error,success,password,send-code,code,confirm,submit,cancel}`, `erasure-reference`,
+`account-export-button`, `pending-deletion`, `pending-deletion-{cancel,error}`. The passkey note is
+`data-ww-passkey-note="unfinished"` on the web and `passkey-note:unfinished` on the native stacks.
+One exception: Razor's deletion component shows errors and confirmations in a single element,
+`data-ww-account-message`, instead of `-error` and `-success`.
+
+**Backend facts that bound the sync**
+
+1. Scheduling a deletion revokes every session of the user. A "Keep my account" button on that same
+   screen could only get a 401, which is why `scheduled` and `pending` are two states.
+2. `Processing` means an immediate erasure hit a temporary problem and will be retried. The session is
+   intact, so no stack signs the user out or calls the host back for it.
+3. A wrong password or code answers 401. `requestDeletion` therefore never refreshes and replays: a
+   replay counts twice toward the account lockout.
+4. The export allows one call every 10 minutes (429). The other deletion calls share the sign-in rate
+   limiter, whose own message is the right one to show.
+5. The server keeps a passkey challenge for up to 11 minutes, so clients remember it for 12.
+
+**Decisions, idioms not gaps**
+
+- **"Sign In stays closed during initialization" (.NET #44) is Blazor-only.** Only Blazor's base class
+  clears the error around each load. JS and Swift clear messages on user actions alone.
+- **Table class names differ by stack**: `ww-aichat-table` in React, `ai-chat-table` in Blazor and
+  Razor, each following its own chat styles. React also keeps its older inline rules (bold over a line
+  break, code fences), so only the table rules are shared.
+- **A dismissed passkey prompt now shows a note.** The platforms answer the same for "cancelled" and
+  "this device has no passkey", so a silent return left some users stuck. It is still not an error and
+  raises no error callback.
+- **The signed `user.erased` webhook verifier is server-side**: .NET Shared and `@wildwood/node`. It
+  has no React Native or Swift counterpart.
+- **WebForms has no account deletion** (Phase A).
+- **Swift's banner reads the signed-in user's pending deletion by default**, and Blazor's asks the API
+  when none is passed. React and React Native hosts pass it in.
+- **The export**: a file download on the web, the share sheet on the native stacks. React Native shares
+  the JSON as text, Swift shares a temporary file. Both take an `onExport` override.
+
+**Deferred, known divergences**
+
+- When the banner and the deletion component share a screen, a cancel in the banner leaves the
+  component showing `pending` until it loads again. In Razor the reverse is also true.
+
+**Counts re-measured 2026-12-23.** React **54** components / **33** hooks; React Native **59** /
+**35**; `@wildwood/react-shared` **35** under `./hooks/`, **39** `use*` in total; Blazor 59 - 3 =
+**56** `.razor` files; Razor **36** ViewComponents; WebForms **2** `.ascx`; Swift **50** `.swift` files
+under `Components/`; test suites Blazor **27** pages, React **22** pages, iOS **22** screens. Two
+components were added everywhere. The rest of the JS movement is helpers exported from `./components/`
+(two in React, five in React Native), and Swift's third file is the chat table view.
+
+**Swift compile gate.** Authored on Windows, read-for-compile only; macOS CI is the first compile.
