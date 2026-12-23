@@ -124,10 +124,13 @@ const KNOWN_ROOTS = [
   // WebForms funnel config gate, 2026-09-29) `attribution/config` are extractable in every stack
   // and checked 3-way.
   'attribution',
+  // 'account' — AccountController: deletion and data export, full literals in every stack. The
+  // ASP.NET page paths in documented case 6 share the root.
+  'account',
 ];
 
 // ---------- Known one-sided endpoints (advisory-report false positives) ----------
-// The endpoint report below is heuristic and one-sided entries are expected in three
+// The endpoint report below is heuristic and one-sided entries are expected in the
 // documented cases. These are NOT client bugs; they are recorded here so the report stays
 // interpretable and future maintainers don't "fix" a non-problem:
 //
@@ -182,6 +185,11 @@ const KNOWN_ROOTS = [
 //      the normal check. UPDATE 2026-09-29: WebForms' server-side funnel `Track` now gates on the
 //      app config and fetches `attribution/config?appId=` from C# (WildwoodAttribution.cs), so that
 //      path extracts in .NET too and left the benign list; only `attribution/touch` remains here.
+//
+//   6. ASP.NET PAGE PATHS UNDER `account/` — login, logout, accessdenied and externallogin are the
+//      HOST's own pages (Razor's middleware, cookie events and external-login default; WebForms'
+//      module). They are not API calls. `account/login\\` is the same login path inside an escaped
+//      JSON string.
 
 // Normalized one-sided endpoints that are documented-benign per the cases above. The report
 // partitions these out of the "REVIEW" list so a genuine divergence stands out (they are still
@@ -209,6 +217,8 @@ const KNOWN_BENIGN_ONE_SIDED = new Set([
   // (`attribution/config` left this list 2026-09-29: WebForms' WildwoodAttribution.GetConfigAsync
   // now fetches it from C#, so it extracts in all three stacks and is checked 3-way.)
   'attribution/touch',
+  // Host page paths in Razor and WebForms, not API calls (case 6 above):
+  'account/login', 'account/login\\', 'account/logout', 'account/accessdenied', 'account/externallogin',
 ]);
 
 function normEndpoint(p) {
@@ -364,6 +374,7 @@ if (!QUIET) {
     console.log('      server-only Seeder component (.NET Shared + @wildwood/node); no Swift/iOS client.');
     console.log('    • attribution/touch — .NET\'s attribution engine is browser-side (wwwroot/js),');
     console.log('      outside the .cs-only walker; attribution/claim is checked 3-way as normal.');
+    console.log('    • account/login|logout|accessdenied|externallogin — host page paths in .NET, not API calls.');
   }
 }
 
