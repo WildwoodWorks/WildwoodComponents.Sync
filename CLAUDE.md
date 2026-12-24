@@ -1236,3 +1236,29 @@ components were added everywhere. The rest of the JS movement is helpers exporte
 (two in React, five in React Native), and Swift's third file is the chat table view.
 
 **Swift compile gate.** Authored on Windows, read-for-compile only; macOS CI is the first compile.
+
+### Account deletion: what is kept (2026-12-24)
+
+JS 0bebcd4 and Swift b27fc3b changed the "Delete my account" card so it no longer says everything
+the person created is deleted. Blazor and Razor never said that, but they also never said what is
+kept. This run added the same paragraph to both .NET cards. Run record:
+`Plan/20261224-1322-account-deletion-kept-note/`.
+
+The text, identical in all five stacks:
+
+> We delete your account and your personal data. An organization you belong to may keep the work
+> you did there, no longer linked to your account. Records the law requires us to keep, such as
+> payments, are kept without your name or email.
+
+| Stack | Where |
+|---|---|
+| **React** | `ww-text-muted` paragraph under the grace-period sentence |
+| **React Native** | `styles.muted` text under the grace-period sentence |
+| **Swift** | `.secondary` callout text in `readySection`, under the grace-period sentence |
+| **Blazor** | `small text-muted` paragraph after `DeletionExplanation`, inside the `ready` block |
+| **Razor** | `small text-muted` paragraph after the grace-period sentence, inside the `ready` div, so the script hides it with that div |
+
+It shows in the `ready` state only, whatever the grace period, and never in `pending`, `scheduled`,
+`erased` or `disabled`. It carries no `data-ww-*` hook in any stack: it is copy, not something a
+test drives, so the account deletion hook contract above is unchanged. WebForms still has no
+account deletion (Phase A). No counts moved and the inventory stays at 30.
